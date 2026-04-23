@@ -23,7 +23,7 @@ static int load_elf_to_memory(const unsigned char* img,uint32_t size,uint32_t* o
 
     uint32_t* pd=paging_new_pd();
     if(!pd){
-        klog_warn("exec: user paging context unavailable");
+        klog_warn("exec: недоступен контекст пользовательского отображения памяти");
         return 0;
     }
 

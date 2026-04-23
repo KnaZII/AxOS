@@ -1,55 +1,48 @@
 # AxOS
 
-AxOS is an early x86 systems-lab OS (v0.2-alpha track), focused on reproducible build/run/release workflow.
+AxOS — ранняя x86 alpha-ОС для системных экспериментов.  
+Текущий приоритет проекта: воспроизводимая сборка, наблюдаемость рантайма и проверяемые smoke-сценарии.
 
-This repository is intentionally scoped to a bootable, inspectable alpha system, not a full desktop OS.
+## Что сейчас стабильно для alpha
 
-## Current Scope
+- 16-битный загрузчик передаёт управление 32-битному ядру.
+- Текстовая VGA-консоль и ввод с клавиатуры.
+- Базовая инициализация IDT/IRQ/PIC/PIT.
+- Serial-first диагностика и panic-путь с понятными сообщениями.
+- Командная оболочка с командами: `help`, `version`, `about`, `clear`, `ping`, `ls`, `cat`, `touch`, `vim`, `exec`, `smoke`.
+- FAT/VFS базового уровня (`ls`, `cat`, `touch`, `vim`) на `fs.img`.
+- Цели сборки: `make`, `make run`, `make debug`, `make clean`, `make release`.
 
-What is working (stable for alpha):
+## Что остаётся экспериментальным
 
-- 16-bit bootloader + 32-bit kernel boot path.
-- VGA text console and keyboard input.
-- Serial-first init/panic logging for early diagnostics.
-- Interrupt setup (IDT/IRQ/PIC/PIT) with basic handlers.
-- Shell loop with commands: `help`, `version`, `about`, `clear`, `ping`, `ls`, `cat`, `touch`, `vim`, `exec`, `smoke`.
-- FAT-based root filesystem image (`fs.img`) with basic VFS operations.
-- Portable build targets: `make`, `make run`, `make debug`, `make clean`, `make release`.
+- `exec` (загрузка ELF в пользовательский режим).
+- Жизненный цикл пользовательского контекста paging (сейчас только один контекст одновременно).
+- Надёжность пути записи FAT в длинных/сложных сценариях.
+- Стабильность ABI системных вызовов и пользовательского режима.
 
-Experimental:
+## Что не входит в v0.2-alpha
 
-- `exec` user-mode ELF path.
-- Single-user paging context lifecycle for `exec`.
-- Paging/tasking behavior under longer sessions.
-- FAT write/update robustness across complex edit flows.
+- GUI, сеть, пакетный менеджер, USB, аудио.
+- Полноценная изоляция процессов уровня production-ОС.
 
-Not supported in v0.2-alpha:
-
-- GUI, networking, package manager, USB, audio.
-- Production-grade process isolation and security model.
-
-## Requirements
+## Требования
 
 - `make`
-- `gcc` with 32-bit support (`-m32`)
+- `gcc` с поддержкой `-m32`
 - `nasm`
-- `objcopy` (from binutils)
-- `python3` (Linux) or `python` (Windows)
+- `objcopy` (binutils)
+- `python3` (Linux) или `python` (Windows)
 - `qemu-system-i386`
 
-Tool overrides are supported via make variables and environment:
+Рекомендуемый профиль инструментов сборки: см. [docs/toolchain-profile.md](docs/toolchain-profile.md).
 
-```bash
-make CC=i686-elf-gcc LD=i686-elf-gcc AS=nasm QEMU=qemu-system-i386 PYTHON=python3
-```
-
-## Build
+## Сборка
 
 ```bash
 make
 ```
 
-Build outputs are generated in `build/`:
+Артефакты появляются в каталоге `build/`:
 
 - `build/boot.bin`
 - `build/kernel.elf`
@@ -57,55 +50,57 @@ Build outputs are generated in `build/`:
 - `build/axos.img`
 - `build/fs.img`
 
-## Run
+## Запуск
 
 ```bash
 make run
 ```
 
-After boot, AxOS enters shell prompt `>`. Minimal real usage scenario:
+После загрузки появится приглашение `>`.
 
-1. `help`
-2. `ls`
-3. `touch NOTE.TXT`
-4. `vim NOTE.TXT` (I = insert, ESC twice = save+quit)
-5. `cat NOTE.TXT`
-
-## Debug
+## Отладка
 
 ```bash
 make debug
 ```
 
-Starts QEMU with gdb stub (`-s -S`).
+Запускает QEMU с gdb-stub (`-s -S`).
 
-## Runtime Smoke Checks
+## Smoke-проверки рантайма
 
-In shell:
+Внутри командной оболочки:
 
 ```text
 smoke
 ```
 
-This runs short runtime checks (IDT/PIC/PIT/paging/tasking + FAT/VFS basic regression path).
+Проверяются:
 
-Optional boot-time auto-smoke mode:
+- IDT/PIC/PIT/paging/tasking (базовые инварианты),
+- FAT/VFS регрессия (list/open/read/reopen/create/re-list).
+
+Для автопроверки на этапе загрузки:
 
 ```bash
 make KERNEL_TEST=1 run
 ```
 
-## Release Artifacts
+В serial-логе используются явные маркеры:
+
+- `AXOS_SMOKE_RESULT:PASS`
+- `AXOS_SMOKE_RESULT:FAIL`
+
+## Релизные артефакты
 
 ```bash
 make release
 ```
 
-Artifacts are staged in `dist/axos-v0.2-alpha/` with `SHA256SUMS`.
+Пакет формируется в `dist/axos-v0.2-alpha/` вместе с `SHA256SUMS`.
 
-## Platform Notes
+## Платформенные заметки
 
-Linux (Ubuntu example):
+Linux (пример Ubuntu):
 
 ```bash
 sudo apt-get update
@@ -115,31 +110,32 @@ make release
 
 Windows:
 
-- Use a shell environment with GNU Make + GCC + NASM + QEMU + Python in `PATH` (for example MSYS2/MinGW or WSL).
-- Prefer `i686-elf` cross-toolchain for cleaner freestanding linking diagnostics.
-- Then run the same targets: `make`, `make run`, `make debug`, `make release`.
+- Используйте окружение с GNU Make + GCC + NASM + QEMU + Python в `PATH` (например, MSYS2/MinGW или WSL).
+- Для более предсказуемой freestanding-сборки рекомендуется `i686-elf` профиль.
 
-## Repository Layout
+## Структура репозитория
 
 ```text
 AxOS/
 ├── src/
-│   ├── arch/x86/      # boot and interrupt assembly
-│   ├── kernel/        # core kernel subsystems and shell
-│   ├── drivers/       # console, keyboard, serial, disk
+│   ├── arch/x86/      # загрузчик и asm-обработчики
+│   ├── kernel/        # ядро, shell, smoke, логирование
+│   ├── drivers/       # консоль, клавиатура, serial, диск
 │   ├── fs/            # FAT + VFS
-│   └── lib/           # freestanding libc-like helpers
-├── include/           # kernel headers
-├── scripts/           # build hygiene scripts (clean/release)
-├── docs/              # alpha contract, checklist, limitations
-├── .github/workflows/ # CI build pipeline
-├── create_image.py    # image builder (axos.img + fs.img)
+│   └── lib/           # базовые freestanding-функции
+├── include/           # заголовки ядра
+├── docs/              # контракт alpha, ограничения, чеклисты, демо
+├── scripts/           # служебные build/release скрипты
+├── .github/workflows/ # CI
+├── create_image.py
 ├── linker.ld
 └── Makefile
 ```
 
-## Alpha Contract and Limitations
+## Документы проекта
 
-- Alpha contract: `docs/alpha-contract-v0.2.md`
-- Known limitations: `docs/known-limitations.md`
-- Release checklist: `docs/release-checklist.md`
+- [Контракт alpha-версии](docs/alpha-contract-v0.2.md)
+- [Известные ограничения](docs/known-limitations.md)
+- [Чеклист релиза](docs/release-checklist.md)
+- [Профиль инструментов сборки](docs/toolchain-profile.md)
+- [Демо-сценарий](docs/demo-scenario.md)

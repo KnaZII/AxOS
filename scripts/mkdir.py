@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Create directories if missing.")
+    parser = argparse.ArgumentParser(description="Создать каталоги, если они отсутствуют.")
     parser.add_argument("paths", nargs="+")
     args = parser.parse_args()
 

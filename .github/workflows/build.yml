@@ -1,4 +1,4 @@
-name: build
+name: сборка
 
 on:
   push:
@@ -11,49 +11,76 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Получение исходников
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Установка зависимостей
         run: |
           sudo apt-get update
           sudo apt-get install -y make gcc gcc-multilib nasm binutils qemu-system-x86 python3
 
-      - name: Clean
+      - name: Очистка
         run: make clean
 
-      - name: Build test image (smoke mode)
+      - name: Сборка тестового образа (smoke-режим)
         run: make KERNEL_TEST=1
 
-      - name: Smoke boot (headless, timeout)
+      - name: Smoke-загрузка (headless, с анализом serial)
         shell: bash
         run: |
           set -euo pipefail
           status=0
+          rm -f serial.log
           timeout 10s qemu-system-i386 \
             -display none \
             -monitor none \
-            -serial none \
+            -serial file:serial.log \
             -no-reboot \
             -no-shutdown \
             -boot a \
             -drive format=raw,file=build/axos.img,if=floppy \
             -drive format=raw,file=build/fs.img,if=ide || status=$?
-          if [[ "$status" -eq 0 || "$status" -eq 124 ]]; then
-            echo "Smoke boot passed (status=$status)."
-          else
-            echo "Smoke boot failed (status=$status)."
+
+          if [[ "$status" -ne 0 && "$status" -ne 124 ]]; then
+            echo "Ошибка запуска QEMU, код: $status"
             exit "$status"
           fi
 
-      - name: Build release artifacts
+          if [[ ! -f serial.log ]]; then
+            echo "serial.log не создан"
+            exit 1
+          fi
+
+          echo "=== serial.log (хвост) ==="
+          tail -n 80 serial.log || true
+
+          if grep -q "AXOS_SMOKE_RESULT:FAIL" serial.log; then
+            echo "Обнаружен маркер провала smoke"
+            exit 1
+          fi
+
+          if ! grep -q "AXOS_SMOKE_RESULT:PASS" serial.log; then
+            echo "Маркер успеха smoke не найден"
+            exit 1
+          fi
+
+          echo "Smoke-проверка по serial пройдена"
+
+      - name: Сборка release-артефактов
         run: |
           make clean
           make release
 
-      - name: Upload artifacts
+      - name: Публикация артефактов
         uses: actions/upload-artifact@v4
         with:
           name: axos-v0.2-alpha
           path: dist/axos-v0.2-alpha
+          if-no-files-found: error
+
+      - name: Загрузка serial-лога
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-log
+          path: serial.log
           if-no-files-found: error

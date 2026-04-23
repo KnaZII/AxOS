@@ -31,7 +31,7 @@ void paging_init() {
     __asm__ volatile("mov %0, %%cr0" : : "r"(cr0));
 
     paging_ready = 1;
-    console_print("Paging enabled (identity 0..4MB)\n");
+    console_print("Постраничная память включена (identity 0..4MB)\n");
 }
 
 uint32_t* paging_new_pd() {

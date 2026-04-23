@@ -44,44 +44,44 @@ void print_banner() {
     console_print("+------------------------------------------------------------------------------+\n");
 
     console_set_color(VGA_COLOR_LIGHT_GREY);
-    console_print("Welcome to AxOS!\n");
-    console_print("Type 'help' for available commands.\n");
-    console_print("Use 'clear' to redraw this start screen.\n\n");
+    console_print("Добро пожаловать в AxOS!\n");
+    console_print("Введите 'help' для списка команд.\n");
+    console_print("Используйте 'clear' для перерисовки стартового экрана.\n\n");
 }
 
 void kernel_main() __attribute__((externally_visible));
 void kernel_main() {
     serial_init();
     klog_set_serial_ready(1);
-    klog_info("kernel entry");
+    klog_info("вход в ядро");
 
-    klog_info("init console");
+    klog_info("инициализация консоли");
     console_init();
     klog_set_console_ready(1);
 
-    klog_info("init keyboard");
+    klog_info("инициализация клавиатуры");
     keyboard_init();
 
-    klog_info("init gdt");
+    klog_info("инициализация gdt");
     gdt_init();
 
-    klog_info("init idt");
+    klog_info("инициализация idt");
     idt_init();
 
-    klog_info("init pic");
+    klog_info("инициализация pic");
     pic_remap();
 
-    klog_info("init pit");
+    klog_info("инициализация pit");
     pit_init(100);
 
-    klog_info("init paging");
+    klog_info("инициализация paging");
     paging_init();
 
-    klog_info("init syscall");
+    klog_info("инициализация syscall");
     syscall_init();
     syscall_setup_idt();
 
-    klog_info("init tasking");
+    klog_info("инициализация tasking");
     task_init();
     task_register_kernel();
 
@@ -94,19 +94,19 @@ void kernel_main() {
 
     __asm__ volatile("sti");
 
-    klog_info("init fs/vfs/fat");
+    klog_info("инициализация fs/vfs/fat");
     if (!fat_mount(&g_fat)) {
-        kpanic("fat mount failed");
+        kpanic("не удалось смонтировать FAT");
     }
     vfs_init_fat(&g_vfs, &g_fat);
 
 #if AXOS_TEST_MODE
     if (!smoke_run_runtime(&g_fat, &g_vfs, 1)) {
-        kpanic("runtime smoke failed");
+        kpanic("smoke-проверка рантайма не пройдена");
     }
 #endif
 
-    klog_info("shell start");
+    klog_info("запуск shell");
     print_banner();
     console_print("> ");
     command_loop();
@@ -152,46 +152,46 @@ void command_loop() {
 }
 
 void show_help() {
-    console_print("Available commands:\n");
-    console_print("  help       - show this help\n");
-    console_print("  version    - show kernel version\n");
-    console_print("  about      - show info\n");
-    console_print("  clear      - clear screen\n");
-    console_print("  ping       - test command\n");
-    console_print("  ls         - list files in root\n");
-    console_print("  cat NAME   - show file contents\n");
-    console_print("  touch NAME - create empty file\n");
-    console_print("  vim NAME   - edit/create file (I: insert, ESC: save+quit)\n");
-    console_print("  exec NAME  - load and run ELF in user mode\n");
-    console_print("  smoke      - run runtime smoke checks\n");
+    console_print("Доступные команды:\n");
+    console_print("  help       - показать эту справку\n");
+    console_print("  version    - показать версию ядра\n");
+    console_print("  about      - информация о системе\n");
+    console_print("  clear      - очистить экран\n");
+    console_print("  ping       - тестовая команда\n");
+    console_print("  ls         - список файлов в корне\n");
+    console_print("  cat NAME   - показать содержимое файла\n");
+    console_print("  touch NAME - создать пустой файл\n");
+    console_print("  vim NAME   - редактирование (I: вставка, ESC: сохранить+выход)\n");
+    console_print("  exec NAME  - загрузить и запустить ELF в пользовательском режиме\n");
+    console_print("  smoke      - запустить smoke-проверки рантайма\n");
 }
 
 void show_version() {
-    console_print("AxOS v0.1 (demo)\n");
+    console_print("AxOS v0.1 (демо)\n");
 }
 
 void show_about() {
-    console_print("AxOS: simple x86 hobby OS demo\n");
+    console_print("AxOS: ранняя x86 alpha ОС для экспериментов\n");
 }
 
 void ping_command() {
-    console_print("PONG\n");
+    console_print("ПОНГ\n");
 }
 
 void simple_keyboard_test() {
-    console_print("Keyboard test: press any key (ESC to exit)\n");
+    console_print("Тест клавиатуры: нажмите любую клавишу (ESC для выхода)\n");
     
     while (1) {
         if (inb(0x64) & 1) {
             uint8_t scancode = inb(0x60);
             
             if (!(scancode & 0x80)) {
-                console_print("Key pressed: scancode ");
+                console_print("Нажата клавиша: сканкод ");
                 console_print_hex(scancode);
                 console_print("\n");
                 
                 if (scancode == 0x01) {
-                    console_print("ESC pressed, exiting...\n");
+                    console_print("ESC нажат, выходим...\n");
                     break;
                 }
             }
@@ -202,7 +202,7 @@ void simple_keyboard_test() {
         }
     }
     
-    console_print("Keyboard test finished.\n");
+    console_print("Тест клавиатуры завершён.\n");
 }
 
 void delay(int ms) {
@@ -223,23 +223,23 @@ static void vim_editor(const char* name){
         uint32_t sz=f.file.size; if(sz>sizeof(buf)) sz=sizeof(buf);
         if(vfs_read(&g_vfs,&f,buf,sz)) { len=sz; for(uint32_t i=0;i<len;i++) console_putchar(buf[i]); }
     }
-    console_print("\n[Normal] Press I to insert, ESC to save+quit\n");
+    console_print("\n[Нормальный режим] Нажмите I для вставки, ESC для сохранения и выхода\n");
     int insert=0; int esc_once=0;
     while(1){
         char c = keyboard_getchar();
         if(!insert){
-            if(c=='I' || c=='i'){ insert=1; esc_once=0; console_print("-- INSERT --\n"); continue; }
+            if(c=='I' || c=='i'){ insert=1; esc_once=0; console_print("-- ВСТАВКА --\n"); continue; }
             if(c==27){ if(esc_once){
-                    if(!vfs_write_file(&g_vfs,name,buf,len)) console_print("save error\n");
+                    if(!vfs_write_file(&g_vfs,name,buf,len)) console_print("ошибка сохранения\n");
                     console_set_color(VGA_COLOR_LIGHT_BLUE);
-                    console_print("\n+--------------------------- Saved ----------------------------+\n");
+                    console_print("\n+------------------------- Сохранено --------------------------+\n");
                     return;
                 } else { esc_once=1; console_print("(ESC)\n"); }
                 continue;
             }
             esc_once=0;
         } else {
-            if(c==27){ insert=0; console_print("\n-- NORMAL --\n"); continue; }
+            if(c==27){ insert=0; console_print("\n-- НОРМАЛЬНЫЙ РЕЖИМ --\n"); continue; }
             if(c=='\b'){ if(len>0){ len--; console_putchar('\b'); } continue; }
             if(len<sizeof(buf)-1){ buf[len++]=c; console_putchar(c);} 
         }
@@ -271,7 +271,7 @@ void process_command(const char* cmd) {
         while (name[i] && name[i] != ' ' && name[i] != '\t') { if (i<63) { fname[i] = name[i]; i++; } else { break; } }
         fname[i] = '\0';
         if (i == 0) {
-            console_print("usage: cat NAME\n");
+            console_print("использование: cat NAME\n");
         } else {
             VfsFile f;
             if (vfs_open(&g_vfs, fname, &f)) {
@@ -282,34 +282,34 @@ void process_command(const char* cmd) {
                     for (uint32_t j = 0; j < sz; j++) console_putchar(buf[j]);
                     console_print("\n");
                 } else {
-                    console_print("read error\n");
+                    console_print("ошибка чтения\n");
                 }
             } else {
-                console_print("not found\n");
+                console_print("не найдено\n");
             }
         }
     } else if ((strlen(cmd) > 3) && cmd[0]=='v' && cmd[1]=='i' && cmd[2]=='m' && (cmd[3]==' ' || cmd[3]=='\t')) {
         const char* name = cmd + 4; while (*name==' '||*name=='\t') name++;
         char fname[64]; int i=0; while(name[i] && name[i]!=' ' && name[i]!='\t'){ if(i<63){fname[i]=name[i]; i++;} else break; } fname[i]='\0';
-        if(i==0){ console_print("usage: vim NAME\n"); }
+        if(i==0){ console_print("использование: vim NAME\n"); }
         else { vim_editor(fname); }
     } else if ((strlen(cmd) > 5) && cmd[0]=='t' && cmd[1]=='o' && cmd[2]=='u' && cmd[3]=='c' && cmd[4]=='h' && (cmd[5]==' ' || cmd[5]=='\t')) {
         const char* name = cmd + 6; while (*name==' '||*name=='\t') name++;
         char fname[64]; int i=0; while(name[i] && name[i]!=' ' && name[i]!='\t'){ if(i<63){fname[i]=name[i]; i++;} else break; } fname[i]='\0';
-        if(i==0){ console_print("usage: touch NAME\n"); }
-        else { VfsFile nf; if(vfs_create(&g_vfs,fname,0,&nf)) console_print("created\n"); else console_print("create failed\n"); }
+        if(i==0){ console_print("использование: touch NAME\n"); }
+        else { VfsFile nf; if(vfs_create(&g_vfs,fname,0,&nf)) console_print("создано\n"); else console_print("ошибка создания\n"); }
     } else if ((strlen(cmd) > 4) && cmd[0]=='e' && cmd[1]=='x' && cmd[2]=='e' && cmd[3]=='c' && (cmd[4]==' ' || cmd[4]=='\t')) {
         const char* name = cmd + 5; while(*name==' '||*name=='\t') name++;
         char fname[64]; int i=0; while(name[i] && name[i]!=' ' && name[i]!='\t'){ if(i<63){fname[i]=name[i]; i++;} else break; } fname[i]='\0';
-        if(i==0){ console_print("usage: exec NAME\n"); }
-        else { if(!exec(fname)) console_print("exec failed\n"); }
+        if(i==0){ console_print("использование: exec NAME\n"); }
+        else { if(!exec(fname)) console_print("ошибка выполнения exec\n"); }
     } else if (strcmp(cmd, "smoke") == 0) {
         if (smoke_run_runtime(&g_fat, &g_vfs, 1)) {
-            console_print("smoke: PASS\n");
+            console_print("smoke: успех\n");
         } else {
-            console_print("smoke: FAIL\n");
+            console_print("smoke: ошибка\n");
         }
     } else {
-        console_print("Unknown command. Type 'help'\n");
+        console_print("Неизвестная команда. Введите 'help'\n");
     }
 }

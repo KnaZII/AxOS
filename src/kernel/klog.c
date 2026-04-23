@@ -26,7 +26,7 @@ void klog_set_console_ready(int ready) {
 
 void klog_boot_handoff() {
     klog_set_serial_ready(1);
-    klog_emit("BOOT", "boot handoff");
+    klog_emit("BOOT", "Передача управления ядру");
 }
 
 void klog_info(const char* msg) {
@@ -66,12 +66,12 @@ void kpanic(const char* msg) {
         serial_init();
         serial_ready_flag = 1;
     }
-    klog_emit("PANIC", msg ? msg : "panic");
+    klog_emit("PANIC", msg ? msg : "Критическая ошибка");
 
     if (console_ready_flag) {
         console_set_color(VGA_COLOR_LIGHT_RED);
-        console_print("PANIC: ");
-        console_print(msg ? msg : "panic");
+        console_print("ПАНИКА: ");
+        console_print(msg ? msg : "Критическая ошибка");
         console_print("\n");
         console_set_color(VGA_COLOR_LIGHT_GREY);
     }

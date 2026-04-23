@@ -25,7 +25,7 @@ def remove_path(path: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Remove AxOS generated artifacts.")
+    parser = argparse.ArgumentParser(description="Удалить сгенерированные артефакты AxOS.")
     parser.add_argument("--build-dir", default="build")
     parser.add_argument("--dist-dir", default="dist")
     args = parser.parse_args()

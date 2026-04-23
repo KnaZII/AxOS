@@ -111,13 +111,13 @@ void isr_handler(uint32_t int_no, uint32_t err_code, uint32_t esp) {
             uint32_t eip = *((uint32_t*)(esp + 44));
             uint32_t cs  = *((uint32_t*)(esp + 48));
             uint32_t efl = *((uint32_t*)(esp + 52));
-            klog_error("General Protection Fault (#13)");
+            klog_error("Общая ошибка защиты (#13)");
             klog_hex("err", err_code);
             klog_hex("eip", eip);
             klog_hex("cs", cs);
             klog_hex("eflags", efl);
             console_set_color(VGA_COLOR_LIGHT_RED);
-            console_print("General Protection Fault (#13), err=");
+            console_print("Общая ошибка защиты (#13), err=");
             console_print_hex(err_code);
             console_print(" EIP=");
             console_print_hex(eip);
@@ -129,7 +129,7 @@ void isr_handler(uint32_t int_no, uint32_t err_code, uint32_t esp) {
             console_set_color(VGA_COLOR_LIGHT_GREY);
         }
         gp_reported = 1;
-        kpanic("fatal exception #13");
+        kpanic("фатальное исключение #13");
     }
     if (int_no == 14) {
         if (!pf_reported) {
@@ -138,14 +138,14 @@ void isr_handler(uint32_t int_no, uint32_t err_code, uint32_t esp) {
             uint32_t eip = *((uint32_t*)(esp + 44));
             uint32_t cs  = *((uint32_t*)(esp + 48));
             uint32_t efl = *((uint32_t*)(esp + 52));
-            klog_error("Page Fault (#14)");
+            klog_error("Ошибка страницы (#14)");
             klog_hex("err", err_code);
             klog_hex("cr2", cr2);
             klog_hex("eip", eip);
             klog_hex("cs", cs);
             klog_hex("eflags", efl);
             console_set_color(VGA_COLOR_LIGHT_RED);
-            console_print("Page Fault (#14), err=");
+            console_print("Ошибка страницы (#14), err=");
             console_print_hex(err_code);
             console_print(" CR2=");
             console_print_hex(cr2);
@@ -159,18 +159,18 @@ void isr_handler(uint32_t int_no, uint32_t err_code, uint32_t esp) {
             console_set_color(VGA_COLOR_LIGHT_GREY);
         }
         pf_reported = 1;
-        kpanic("fatal exception #14");
+        kpanic("фатальное исключение #14");
     }
 
     static uint8_t shown[32] = {0};
     if (int_no < 32 && !shown[int_no]) {
-        klog_error("CPU exception");
+        klog_error("Исключение CPU");
         klog_hex("int", int_no);
-        console_print("CPU exception: ");
+        console_print("Исключение CPU: ");
         console_print(itoa((int)int_no, (char[12]){0}, 10));
         console_print("\n");
         shown[int_no] = 1;
-        kpanic("fatal CPU exception");
+        kpanic("фатальное исключение CPU");
     }
 }
 

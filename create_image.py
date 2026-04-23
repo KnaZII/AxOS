@@ -20,11 +20,11 @@ def create_bootable_image(boot_path: Path, kernel_path: Path, axos_path: Path) -
     image_size = 1474560
 
     if not boot_path.exists():
-        print(f"Error: {boot_path} not found")
+        print(f"Ошибка: файл не найден: {boot_path}")
         return False
 
     if not kernel_path.exists():
-        print(f"Error: {kernel_path} not found")
+        print(f"Ошибка: файл не найден: {kernel_path}")
         return False
 
     axos_path.parent.mkdir(parents=True, exist_ok=True)
@@ -34,7 +34,7 @@ def create_bootable_image(boot_path: Path, kernel_path: Path, axos_path: Path) -
     kernel_data = kernel_path.read_bytes()
 
     if len(kernel_data) > KERNEL_MAX_BYTES:
-        print(f"Error: kernel size {len(kernel_data)} exceeds loader limit {KERNEL_MAX_BYTES} bytes")
+        print(f"Ошибка: размер ядра {len(kernel_data)} превышает лимит загрузчика {KERNEL_MAX_BYTES} байт")
         return False
 
     with axos_path.open("r+b") as image:
@@ -43,7 +43,7 @@ def create_bootable_image(boot_path: Path, kernel_path: Path, axos_path: Path) -
         image.seek(512)
         image.write(kernel_data)
 
-    print(f"Bootable image created: {axos_path}")
+    print(f"Загрузочный образ создан: {axos_path}")
     return True
 
 
@@ -111,12 +111,12 @@ def create_fat12_image(fs_path: Path, calc_path: Path) -> bool:
         fs_image.seek(bps * cluster2_lba)
         fs_image.write(data)
 
-    print(f"FAT image created: {fs_path}")
+    print(f"FAT-образ создан: {fs_path}")
     return True
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build AxOS disk images.")
+    parser = argparse.ArgumentParser(description="Собрать образы дисков AxOS.")
     parser.add_argument("--boot", default="boot.bin")
     parser.add_argument("--kernel", default="kernel.bin")
     parser.add_argument("--axos", default="axos.img")

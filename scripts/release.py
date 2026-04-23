@@ -18,7 +18,7 @@ def sha256sum(path: Path) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Prepare AxOS release artifacts.")
+    parser = argparse.ArgumentParser(description="Подготовить релизные артефакты AxOS.")
     parser.add_argument("--input-dir", default="build")
     parser.add_argument("--output-dir", default="dist")
     args = parser.parse_args()
@@ -30,7 +30,7 @@ def main() -> int:
     missing = [name for name in ARTIFACTS if not (input_dir / name).exists()]
     if missing:
         names = ", ".join(missing)
-        raise FileNotFoundError(f"Missing build artifacts in {input_dir}: {names}")
+        raise FileNotFoundError(f"Не найдены артефакты сборки в {input_dir}: {names}")
 
     if bundle_dir.exists():
         shutil.rmtree(bundle_dir)
