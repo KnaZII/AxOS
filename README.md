@@ -1,96 +1,126 @@
-# AxOS - Эксперементальный проект, операционная система READMERU
+# AxOS
 
-AxOS - это 32-битная операционная система, написанная на C и ассемблере.
+AxOS is an early x86 systems-lab OS (v0.2-alpha track), focused on reproducible build/run/release workflow.
 
-## Особенности
+This repository is intentionally scoped to a bootable, inspectable alpha system, not a full desktop OS.
 
-- Собственный загрузчик (bootloader)
-- Ядро с базовой инициализацией
-- VGA текстовый режим для вывода
-- Простая консоль с командной строкой
-- Поддержка клавиатуры
-- Базовые команды: help, ping, clear, version, about
-- Вытесняющая круговая многозадачность
-- API
-- Полная IDT и IRQ
-- FAT с простым VFS: ls, cat, touch чтение/запись в образе fs.img
+## Current Scope
 
-## Требования
+What is working (stable for alpha):
 
-Для сборки и запуска AxOS вам потребуется:
+- 16-bit bootloader + 32-bit kernel boot path.
+- VGA text console and keyboard input.
+- Interrupt setup (IDT/IRQ/PIC/PIT) with basic handlers.
+- Shell loop with commands: `help`, `version`, `about`, `clear`, `ping`, `ls`, `cat`, `touch`, `vim`, `exec`.
+- FAT-based root filesystem image (`fs.img`) with basic VFS operations.
+- Portable build targets: `make`, `make run`, `make debug`, `make clean`, `make release`.
 
-- GCC (кросс-компилятор рекоминдую если на линуксе)
-- NASM
-- QEMU (рекомендую использовать как эмулятор)
-- Make
+Experimental:
 
-## Сборка
+- `exec` user-mode ELF path.
+- Paging/tasking behavior under longer sessions.
+- FAT write/update robustness across complex edit flows.
 
-Для сборки AxOS выполните:
+Not supported in v0.2-alpha:
+
+- GUI, networking, package manager, USB, audio.
+- Production-grade process isolation and security model.
+
+## Requirements
+
+- `make`
+- `gcc` with 32-bit support (`-m32`)
+- `nasm`
+- `objcopy` (from binutils)
+- `python3` (Linux) or `python` (Windows)
+- `qemu-system-i386`
+
+Tool overrides are supported via make variables and environment:
+
+```bash
+make CC=i686-elf-gcc LD=i686-elf-gcc AS=nasm QEMU=qemu-system-i386 PYTHON=python3
+```
+
+## Build
 
 ```bash
 make
 ```
 
-Это создаст образ диска
+Build outputs are generated in `build/`:
 
-## Запуск
+- `build/boot.bin`
+- `build/kernel.elf`
+- `build/kernel.bin`
+- `build/axos.img`
+- `build/fs.img`
 
-Для запуска AxOS в эмуляторе QEMU:
+## Run
 
 ```bash
 make run
 ```
 
-Или запустите напрямую:
+After boot, AxOS enters shell prompt `>`. Minimal real usage scenario:
+
+1. `help`
+2. `ls`
+3. `touch NOTE.TXT`
+4. `vim NOTE.TXT` (I = insert, ESC twice = save+quit)
+5. `cat NOTE.TXT`
+
+## Debug
 
 ```bash
-qemu-system-i386 -fda axos.img
+make debug
 ```
 
-## Отладка
+Starts QEMU with gdb stub (`-s -S`).
 
-В данный момент корректная и адекватная отладка не предусмотрена
+## Release Artifacts
 
-## Доступные команды
-
-После загрузки AxOS вы увидите командную строку `AxOS>`. Доступные команды:
-
-- `help` - показать справку по командам
-- `ping` - тест
-- `clear` - очистить консоль
-- `version` - показать версию системы
-- `about` - информация о системе
-
-## Структура проекта
-
+```bash
+make release
 ```
+
+Artifacts are staged in `dist/axos-v0.2-alpha/` with `SHA256SUMS`.
+
+## Platform Notes
+
+Linux (Ubuntu example):
+
+```bash
+sudo apt-get update
+sudo apt-get install -y make gcc gcc-multilib nasm binutils qemu-system-x86 python3
+make release
+```
+
+Windows:
+
+- Use a shell environment with GNU Make + GCC + NASM + QEMU + Python in `PATH` (for example MSYS2/MinGW or WSL).
+- Then run the same targets: `make`, `make run`, `make debug`, `make release`.
+
+## Repository Layout
+
+```text
 AxOS/
-├── boot.asm          # Загрузчик
-├── kernel.c          # Основное ядро
-├── kernel.h          # Заголовочный файл ядра
-├── kernel_entry.asm  # Входная точка ядра
-├── console.c         # Модуль консоли
-├── console.h         # Заголовочный файл консоли
-├── keyboard.c        # Модуль клавиатуры
-├── keyboard.h        # Заголовочный файл клавиатуры
-├── string.c          # Строковые функции
-├── string.h          # Заголовочный файл строковых функций
-├── linker.ld         # Скрипт линкера
-├── Makefile          # Файл сборки
-└── README.md         # Этот файл
+├── src/
+│   ├── arch/x86/      # boot and interrupt assembly
+│   ├── kernel/        # core kernel subsystems and shell
+│   ├── drivers/       # console, keyboard, serial, disk
+│   ├── fs/            # FAT + VFS
+│   └── lib/           # freestanding libc-like helpers
+├── include/           # kernel headers
+├── scripts/           # build hygiene scripts (clean/release)
+├── docs/              # alpha contract, checklist, limitations
+├── .github/workflows/ # CI build pipeline
+├── create_image.py    # image builder (axos.img + fs.img)
+├── linker.ld
+└── Makefile
 ```
 
-## Архитектура
+## Alpha Contract and Limitations
 
-AxOS состоит из следующих компонентов:
-
-...
-
-## Лицензия
-
-Данный проект потихоньку переходит в реальную ОС уровня раннего MINIX и LINUX ядер, используйте данный проект для обучения и экспериментов.
-
-## Автор
-
-PridXD
+- Alpha contract: `docs/alpha-contract-v0.2.md`
+- Known limitations: `docs/known-limitations.md`
+- Release checklist: `docs/release-checklist.md`

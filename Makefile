@@ -1,45 +1,152 @@
+ifeq ($(origin CC), default)
 CC = gcc
-AS = "C:\Program Files\NASM\nasm.exe"
-LD = ld
-CFLAGS = -m32 -nostdlib -nostdinc -fno-builtin -fno-stack-protector -nostartfiles -nodefaultlibs -Wall -Wextra -c -I include
-ASFLAGS = -f elf32
-LDFLAGS = -T linker.ld -nostdlib
-C_SOURCES = src/kernel/kernel.c src/kernel/idt.c src/kernel/pic.c src/kernel/pit.c src/kernel/task.c src/kernel/paging.c src/kernel/syscall.c src/kernel/gdt.c src/kernel/user.c src/kernel/exec.c src/drivers/console.c src/drivers/keyboard.c src/drivers/serial.c src/drivers/disk.c src/fs/vfs.c src/fs/fat.c src/lib/string.c
+endif
+ifeq ($(origin CC), undefined)
+CC = gcc
+endif
+
+ifeq ($(origin LD), default)
+LD = $(CC)
+endif
+ifeq ($(origin LD), undefined)
+LD = $(CC)
+endif
+
+NASM ?= nasm
+
+ifeq ($(origin AS), default)
+AS = $(NASM)
+endif
+ifeq ($(origin AS), undefined)
+AS = $(NASM)
+endif
+
+OBJCOPY ?= objcopy
+QEMU ?= qemu-system-i386
+ifeq ($(OS),Windows_NT)
+SHELL := cmd.exe
+.SHELLFLAGS := /C
+PYTHON ?= python
+else
+PYTHON ?= python3
+endif
+
+BUILD_DIR ?= build
+DIST_DIR ?= dist
+
+CFLAGS ?= -m32 -ffreestanding -fno-stack-protector -fno-pie -nostdlib -nostdinc -fno-builtin -Wall -Wextra -I include
+ASFLAGS ?= -f elf32
+BOOT_ASFLAGS ?= -f bin
+LDFLAGS ?= -m32 -nostdlib -T linker.ld
+
+CC_MACHINE := $(shell $(CC) -dumpmachine)
+SYMPREFIX_DEFAULT :=
+ifneq (,$(findstring mingw,$(CC_MACHINE)))
+SYMPREFIX_DEFAULT := _
+endif
+ifneq (,$(findstring cygwin,$(CC_MACHINE)))
+SYMPREFIX_DEFAULT := _
+endif
+SYMPREFIX ?= $(SYMPREFIX_DEFAULT)
+
+NASM_DEFINES :=
+ifneq ($(SYMPREFIX),)
+NASM_DEFINES += -D C_SYMBOL_PREFIX=$(SYMPREFIX)
+endif
+
+C_SOURCES = \
+	src/kernel/kernel.c \
+	src/kernel/idt.c \
+	src/kernel/pic.c \
+	src/kernel/pit.c \
+	src/kernel/task.c \
+	src/kernel/paging.c \
+	src/kernel/syscall.c \
+	src/kernel/gdt.c \
+	src/kernel/user.c \
+	src/kernel/exec.c \
+	src/drivers/console.c \
+	src/drivers/keyboard.c \
+	src/drivers/serial.c \
+	src/drivers/disk.c \
+	src/fs/vfs.c \
+	src/fs/fat.c \
+	src/lib/string.c
+
 ASM_SOURCES = src/arch/x86/kernel_entry.asm src/arch/x86/isr.asm
 BOOT_SOURCE = src/arch/x86/boot.asm
-C_OBJECTS = $(C_SOURCES:.c=.o)
-ASM_OBJECTS = $(ASM_SOURCES:.asm=.o)
-BOOT_OBJECT = boot.bin
-all: axos.img
-axos.img: $(BOOT_OBJECT) kernel.bin
-	python create_image.py
-kernel.bin: $(C_OBJECTS) $(ASM_OBJECTS) linker.ld
-	$(CC) -m32 -nostdlib -T linker.ld -o kernel.elf $(ASM_OBJECTS) $(C_OBJECTS)
-	objcopy -O binary kernel.elf kernel.bin
-%.o: %.c
-	$(CC) $(CFLAGS) $< -o $@
-%.o: %.asm
-	$(AS) $(ASFLAGS) $< -o $@
-$(BOOT_OBJECT): $(BOOT_SOURCE)
-	$(AS) -f bin $(BOOT_SOURCE) -o $(BOOT_OBJECT)
-run: axos.img
-	"C:\Program Files\qemu\qemu-system-i386.exe" -boot a -drive format=raw,file=axos.img,if=floppy -drive format=raw,file=fs.img,if=ide
-debug: axos.img
-	qemu-system-i386 -fda axos.img -s -S
+
+C_OBJECTS = $(patsubst %.c,$(BUILD_DIR)/%.o,$(C_SOURCES))
+ASM_OBJECTS = $(patsubst %.asm,$(BUILD_DIR)/%.o,$(ASM_SOURCES))
+
+BOOT_BIN = $(BUILD_DIR)/boot.bin
+KERNEL_ELF = $(BUILD_DIR)/kernel.elf
+KERNEL_BIN = $(BUILD_DIR)/kernel.bin
+AXOS_IMAGE = $(BUILD_DIR)/axos.img
+FS_IMAGE = $(BUILD_DIR)/fs.img
+
+QEMU_FLAGS ?= -boot a -drive format=raw,file=$(AXOS_IMAGE),if=floppy -drive format=raw,file=$(FS_IMAGE),if=ide
+QEMU_DEBUG_FLAGS ?= $(QEMU_FLAGS) -s -S
+
+all: $(AXOS_IMAGE) $(FS_IMAGE)
+
+$(BUILD_DIR):
+	$(PYTHON) scripts/mkdir.py $(BUILD_DIR)
+
+$(BUILD_DIR)/%.o: %.c | $(BUILD_DIR)
+	$(PYTHON) scripts/mkdir.py $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/%.o: %.asm | $(BUILD_DIR)
+	$(PYTHON) scripts/mkdir.py $(dir $@)
+	$(AS) $(ASFLAGS) $(NASM_DEFINES) $< -o $@
+
+$(BOOT_BIN): $(BOOT_SOURCE) | $(BUILD_DIR)
+	$(PYTHON) scripts/mkdir.py $(dir $@)
+	$(AS) $(BOOT_ASFLAGS) $< -o $@
+
+$(KERNEL_ELF): $(C_OBJECTS) $(ASM_OBJECTS) linker.ld | $(BUILD_DIR)
+	$(LD) $(LDFLAGS) -o $@ $(ASM_OBJECTS) $(C_OBJECTS)
+
+$(KERNEL_BIN): $(KERNEL_ELF) | $(BUILD_DIR)
+	$(OBJCOPY) -O binary $< $@
+
+$(AXOS_IMAGE) $(FS_IMAGE) &: $(BOOT_BIN) $(KERNEL_BIN) create_image.py | $(BUILD_DIR)
+	$(PYTHON) create_image.py --boot $(BOOT_BIN) --kernel $(KERNEL_BIN) --axos $(AXOS_IMAGE) --fs $(FS_IMAGE) --calc calc.elf
+
+run: all
+	$(QEMU) $(QEMU_FLAGS)
+
+debug: all
+	$(QEMU) $(QEMU_DEBUG_FLAGS)
+
+release: all
+	$(PYTHON) scripts/release.py --input-dir $(BUILD_DIR) --output-dir $(DIST_DIR)
+
 clean:
-	-del /Q *.o *.bin *.elf *.img 2>nul || echo "No files to clean"
-install-deps:
-	sudo apt-get update
-	sudo apt-get install gcc nasm qemu-system-x86 build-essential
+	$(PYTHON) scripts/clean.py --build-dir $(BUILD_DIR) --dist-dir $(DIST_DIR)
+
+toolchain:
+	@echo "CC=$(CC)"
+	@echo "LD=$(LD)"
+	@echo "AS=$(AS)"
+	@echo "OBJCOPY=$(OBJCOPY)"
+	@echo "QEMU=$(QEMU)"
+	@echo "PYTHON=$(PYTHON)"
+	@echo "CC_MACHINE=$(CC_MACHINE)"
+	@echo "SYMPREFIX=$(SYMPREFIX)"
+
 help:
-	@echo "AxOS Build System"
-	@echo "Available targets:"
-	@echo "  all          - Build the complete OS image"
-	@echo "  kernel.bin   - Build only the kernel"
-	@echo "  boot.bin     - Build only the bootloader"
-	@echo "  run          - Build and run in QEMU"
-	@echo "  debug        - Build and run in QEMU with debugging"
-	@echo "  clean        - Remove all build files"
-	@echo "  install-deps - Install required dependencies"
-	@echo "  help         - Show this help message"
-.PHONY: all run debug clean install-deps help
+	@echo "AxOS build targets:"
+	@echo "  make / make all   - build bootloader, kernel and disk images"
+	@echo "  make run          - build and run in QEMU"
+	@echo "  make debug        - build and run QEMU with gdb stub (-s -S)"
+	@echo "  make clean        - remove generated artifacts"
+	@echo "  make release      - build and prepare dist artifacts"
+	@echo "  make toolchain    - print selected toolchain"
+	@echo ""
+	@echo "Override examples:"
+	@echo "  make CC=i686-elf-gcc LD=i686-elf-gcc"
+	@echo "  make QEMU=qemu-system-i386 PYTHON=python3"
+
+.PHONY: all run debug clean release toolchain help

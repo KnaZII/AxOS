@@ -1,5 +1,19 @@
 BITS 32
 
+%ifdef C_SYMBOL_PREFIX
+%define ISR_HANDLER _isr_handler
+%define IRQ_HANDLER _irq_handler
+%define SWITCH_TO_ESP _switch_to_esp
+%define SWITCH_TO_CR3 _switch_to_cr3
+%define SYSCALL_HANDLER _syscall_handler
+%else
+%define ISR_HANDLER isr_handler
+%define IRQ_HANDLER irq_handler
+%define SWITCH_TO_ESP switch_to_esp
+%define SWITCH_TO_CR3 switch_to_cr3
+%define SYSCALL_HANDLER syscall_handler
+%endif
+
 GLOBAL isr0, isr1, isr2, isr3, isr4, isr5, isr6, isr7
 GLOBAL isr8, isr9, isr10, isr11, isr12, isr13, isr14, isr15
 GLOBAL isr16, isr17, isr18, isr19, isr20, isr21, isr22, isr23
@@ -13,10 +27,10 @@ GLOBAL _isr24, _isr25, _isr26, _isr27, _isr28, _isr29, _isr30, _isr31
 GLOBAL _irq0, _irq1, _irq2, _irq3, _irq4, _irq5, _irq6, _irq7
 GLOBAL _irq8, _irq9, _irq10, _irq11, _irq12, _irq13, _irq14, _irq15
 
-EXTERN _isr_handler
-EXTERN _irq_handler
-EXTERN _switch_to_esp
-EXTERN _switch_to_cr3
+EXTERN ISR_HANDLER
+EXTERN IRQ_HANDLER
+EXTERN SWITCH_TO_ESP
+EXTERN SWITCH_TO_CR3
 
 %macro ISR_NOERR 1
 isr%1:
@@ -33,7 +47,7 @@ _isr%1:
     push eax
     push dword 0
     push dword %1
-    call _isr_handler
+    call ISR_HANDLER
     add esp, 12
     pop es
     pop ds
@@ -56,7 +70,7 @@ _isr%1:
     mov eax, [esp + 44]
     push eax
     push dword %1
-    call _isr_handler
+    call ISR_HANDLER
     add esp, 12
     pop es
     pop ds
@@ -111,7 +125,7 @@ _irq%1:
     add eax, 8
     push eax
     push dword (32 + %1)
-    call _irq_handler
+    call IRQ_HANDLER
     add esp, 8
     %if %1 >= 8
         mov al, 0x20
@@ -121,16 +135,16 @@ _irq%1:
         out 0x20, al
     pop es
     pop ds
-    mov eax, [_switch_to_cr3]
+    mov eax, [SWITCH_TO_CR3]
     test eax, eax
     jz .no_cr3
-    mov dword [_switch_to_cr3], 0
+    mov dword [SWITCH_TO_CR3], 0
     mov cr3, eax
 .no_cr3:
-    mov eax, [_switch_to_esp]
+    mov eax, [SWITCH_TO_ESP]
     test eax, eax
     jz .no_switch
-    mov dword [_switch_to_esp], 0
+    mov dword [SWITCH_TO_ESP], 0
     mov esp, eax
 .no_switch:
     popa
@@ -155,7 +169,7 @@ IRQ_STUB 14
 IRQ_STUB 15
 GLOBAL isr128
 GLOBAL _isr128
-EXTERN _syscall_handler
+EXTERN SYSCALL_HANDLER
 
 isr128:
 _isr128:
@@ -167,7 +181,7 @@ _isr128:
     mov es, ax
     mov eax, esp
     push eax
-    call _syscall_handler
+    call SYSCALL_HANDLER
     add esp, 4
     pop es
     pop ds

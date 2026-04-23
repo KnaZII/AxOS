@@ -31,7 +31,9 @@ start:
     mov cl, 2
     mov dl, [boot_drive]
 
-    mov si, 64
+    ; Load up to 128 sectors (64 KiB) for kernel payload.
+    ; Current kernel.bin is larger than 64 sectors.
+    mov si, 128
 .load_loop:
     mov al, 1
     call read_sectors_16

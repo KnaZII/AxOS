@@ -1,0 +1,9 @@
+build/
+dist/
+__pycache__/
+
+*.o
+*.bin
+*.elf
+*.img
+*.pyc

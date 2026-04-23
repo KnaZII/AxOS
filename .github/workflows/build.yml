@@ -1,0 +1,54 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  axos-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make gcc gcc-multilib nasm binutils qemu-system-x86 python3
+
+      - name: Clean
+        run: make clean
+
+      - name: Build release artifacts
+        run: make release
+
+      - name: Smoke boot (headless, timeout)
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=0
+          timeout 10s qemu-system-i386 \
+            -display none \
+            -monitor none \
+            -serial none \
+            -no-reboot \
+            -no-shutdown \
+            -boot a \
+            -drive format=raw,file=build/axos.img,if=floppy \
+            -drive format=raw,file=build/fs.img,if=ide || status=$?
+          if [[ "$status" -eq 0 || "$status" -eq 124 ]]; then
+            echo "Smoke boot passed (status=$status)."
+          else
+            echo "Smoke boot failed (status=$status)."
+            exit "$status"
+          fi
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: axos-v0.2-alpha
+          path: dist/axos-v0.2-alpha
+          if-no-files-found: error
