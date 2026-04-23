@@ -18,6 +18,7 @@ struct idt_ptr {
 
 void idt_init();
 void idt_set_gate(int num, uint32_t base, uint16_t sel, uint8_t flags);
+int idt_is_initialized();
 
 // Глобальный флаг для переключения стека задач из обработчика IRQ
 extern volatile uint32_t switch_to_esp;

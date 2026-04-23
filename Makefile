@@ -33,8 +33,10 @@ endif
 
 BUILD_DIR ?= build
 DIST_DIR ?= dist
+KERNEL_TEST ?= 0
 
 CFLAGS ?= -m32 -ffreestanding -fno-stack-protector -fno-pie -nostdlib -nostdinc -fno-builtin -Wall -Wextra -I include
+CFLAGS += -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types -DAXOS_TEST_MODE=$(KERNEL_TEST)
 ASFLAGS ?= -f elf32
 BOOT_ASFLAGS ?= -f bin
 LDFLAGS ?= -m32 -nostdlib -T linker.ld
@@ -65,6 +67,8 @@ C_SOURCES = \
 	src/kernel/gdt.c \
 	src/kernel/user.c \
 	src/kernel/exec.c \
+	src/kernel/klog.c \
+	src/kernel/smoke.c \
 	src/drivers/console.c \
 	src/drivers/keyboard.c \
 	src/drivers/serial.c \
@@ -148,5 +152,6 @@ help:
 	@echo "Override examples:"
 	@echo "  make CC=i686-elf-gcc LD=i686-elf-gcc"
 	@echo "  make QEMU=qemu-system-i386 PYTHON=python3"
+	@echo "  make KERNEL_TEST=1 run"
 
 .PHONY: all run debug clean release toolchain help

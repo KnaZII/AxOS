@@ -22,8 +22,8 @@ jobs:
       - name: Clean
         run: make clean
 
-      - name: Build release artifacts
-        run: make release
+      - name: Build test image (smoke mode)
+        run: make KERNEL_TEST=1
 
       - name: Smoke boot (headless, timeout)
         shell: bash
@@ -45,6 +45,11 @@ jobs:
             echo "Smoke boot failed (status=$status)."
             exit "$status"
           fi
+
+      - name: Build release artifacts
+        run: |
+          make clean
+          make release
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

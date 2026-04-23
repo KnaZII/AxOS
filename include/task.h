@@ -25,5 +25,7 @@ void task_sleep_ticks(uint32_t ticks);
 void task_sleep_ms(uint32_t ms);
 
 void task_set_current_pd(uint32_t* pd);
+int task_is_initialized();
+int task_probe_create();
 
 #endif

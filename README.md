@@ -10,14 +10,16 @@ What is working (stable for alpha):
 
 - 16-bit bootloader + 32-bit kernel boot path.
 - VGA text console and keyboard input.
+- Serial-first init/panic logging for early diagnostics.
 - Interrupt setup (IDT/IRQ/PIC/PIT) with basic handlers.
-- Shell loop with commands: `help`, `version`, `about`, `clear`, `ping`, `ls`, `cat`, `touch`, `vim`, `exec`.
+- Shell loop with commands: `help`, `version`, `about`, `clear`, `ping`, `ls`, `cat`, `touch`, `vim`, `exec`, `smoke`.
 - FAT-based root filesystem image (`fs.img`) with basic VFS operations.
 - Portable build targets: `make`, `make run`, `make debug`, `make clean`, `make release`.
 
 Experimental:
 
 - `exec` user-mode ELF path.
+- Single-user paging context lifecycle for `exec`.
 - Paging/tasking behavior under longer sessions.
 - FAT write/update robustness across complex edit flows.
 
@@ -77,6 +79,22 @@ make debug
 
 Starts QEMU with gdb stub (`-s -S`).
 
+## Runtime Smoke Checks
+
+In shell:
+
+```text
+smoke
+```
+
+This runs short runtime checks (IDT/PIC/PIT/paging/tasking + FAT/VFS basic regression path).
+
+Optional boot-time auto-smoke mode:
+
+```bash
+make KERNEL_TEST=1 run
+```
+
 ## Release Artifacts
 
 ```bash
@@ -98,6 +116,7 @@ make release
 Windows:
 
 - Use a shell environment with GNU Make + GCC + NASM + QEMU + Python in `PATH` (for example MSYS2/MinGW or WSL).
+- Prefer `i686-elf` cross-toolchain for cleaner freestanding linking diagnostics.
 - Then run the same targets: `make`, `make run`, `make debug`, `make release`.
 
 ## Repository Layout

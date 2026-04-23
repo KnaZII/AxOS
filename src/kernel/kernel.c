@@ -13,8 +13,13 @@
 #include "syscall.h"
 #include "gdt.h"
 #include "exec.h"
+#include "klog.h"
+#include "smoke.h"
 
 #define ENABLE_DEMO_TASKS 0
+#ifndef AXOS_TEST_MODE
+#define AXOS_TEST_MODE 0
+#endif
 
 FatFs g_fat;
 Vfs g_vfs;
@@ -46,16 +51,37 @@ void print_banner() {
 
 void kernel_main() __attribute__((externally_visible));
 void kernel_main() {
-    console_init();
-    keyboard_init();
     serial_init();
+    klog_set_serial_ready(1);
+    klog_info("kernel entry");
+
+    klog_info("init console");
+    console_init();
+    klog_set_console_ready(1);
+
+    klog_info("init keyboard");
+    keyboard_init();
+
+    klog_info("init gdt");
     gdt_init();
+
+    klog_info("init idt");
     idt_init();
+
+    klog_info("init pic");
     pic_remap();
+
+    klog_info("init pit");
     pit_init(100);
+
+    klog_info("init paging");
     paging_init();
+
+    klog_info("init syscall");
     syscall_init();
     syscall_setup_idt();
+
+    klog_info("init tasking");
     task_init();
     task_register_kernel();
 
@@ -68,8 +94,19 @@ void kernel_main() {
 
     __asm__ volatile("sti");
 
-    fat_mount(&g_fat);
+    klog_info("init fs/vfs/fat");
+    if (!fat_mount(&g_fat)) {
+        kpanic("fat mount failed");
+    }
     vfs_init_fat(&g_vfs, &g_fat);
+
+#if AXOS_TEST_MODE
+    if (!smoke_run_runtime(&g_fat, &g_vfs, 1)) {
+        kpanic("runtime smoke failed");
+    }
+#endif
+
+    klog_info("shell start");
     print_banner();
     console_print("> ");
     command_loop();
@@ -126,6 +163,7 @@ void show_help() {
     console_print("  touch NAME - create empty file\n");
     console_print("  vim NAME   - edit/create file (I: insert, ESC: save+quit)\n");
     console_print("  exec NAME  - load and run ELF in user mode\n");
+    console_print("  smoke      - run runtime smoke checks\n");
 }
 
 void show_version() {
@@ -265,6 +303,12 @@ void process_command(const char* cmd) {
         char fname[64]; int i=0; while(name[i] && name[i]!=' ' && name[i]!='\t'){ if(i<63){fname[i]=name[i]; i++;} else break; } fname[i]='\0';
         if(i==0){ console_print("usage: exec NAME\n"); }
         else { if(!exec(fname)) console_print("exec failed\n"); }
+    } else if (strcmp(cmd, "smoke") == 0) {
+        if (smoke_run_runtime(&g_fat, &g_vfs, 1)) {
+            console_print("smoke: PASS\n");
+        } else {
+            console_print("smoke: FAIL\n");
+        }
     } else {
         console_print("Unknown command. Type 'help'\n");
     }

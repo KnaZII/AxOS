@@ -6,6 +6,8 @@
 
 static Task tasks[MAX_TASKS];
 static int current = -1;
+static int task_ready = 0;
+static uint8_t stacks[MAX_TASKS][TASK_STACK_SIZE];
 
 volatile uint32_t switch_to_esp = 0;
 volatile uint32_t* switch_to_cr3 = 0;
@@ -13,6 +15,7 @@ volatile uint32_t* switch_to_cr3 = 0;
 void task_init() {
     memset(tasks, 0, sizeof(tasks));
     current = -1;
+    task_ready = 1;
 }
 
 void task_register_kernel() {
@@ -26,13 +29,15 @@ void task_register_kernel() {
 }
 
 int task_create(void (*entry)(void)) {
+    if (!task_ready || !entry) {
+        return -1;
+    }
     for (int i = 0; i < MAX_TASKS; i++) {
         if (!tasks[i].used) {
             tasks[i].used = 1;
             tasks[i].entry = entry;
             tasks[i].sleeping = 0;
             tasks[i].sleep_until = 0;
-            static uint8_t stacks[MAX_TASKS][TASK_STACK_SIZE];
             uint32_t* sp = (uint32_t*)(stacks[i] + TASK_STACK_SIZE);
             *--sp = 0x202;
             *--sp = 0x08;
@@ -54,6 +59,9 @@ int task_create(void (*entry)(void)) {
 }
 
 void schedule(uint32_t current_esp) {
+    if (!task_ready) {
+        return;
+    }
     if (current >= 0 && tasks[current].used) {
         tasks[current].esp = current_esp;
     }
@@ -90,7 +98,40 @@ void task_sleep_ms(uint32_t ms) {
 }
 
 void task_set_current_pd(uint32_t* pd) {
-    if (current >= 0 && tasks[current].used) {
+    if (pd && current >= 0 && tasks[current].used) {
         tasks[current].pd = pd;
     }
+}
+
+int task_is_initialized() {
+    if (!task_ready) {
+        return 0;
+    }
+    if (current < 0 || current >= MAX_TASKS) {
+        return 0;
+    }
+    if (!tasks[current].used) {
+        return 0;
+    }
+    return tasks[current].pd != NULL;
+}
+
+static void task_probe_stub(void) {
+    for (;;) {
+        __asm__ __volatile__("hlt");
+    }
+}
+
+int task_probe_create() {
+    int id = task_create(task_probe_stub);
+    if (id < 0) {
+        return 0;
+    }
+    tasks[id].used = 0;
+    tasks[id].entry = 0;
+    tasks[id].sleeping = 0;
+    tasks[id].sleep_until = 0;
+    tasks[id].esp = 0;
+    tasks[id].pd = 0;
+    return 1;
 }
